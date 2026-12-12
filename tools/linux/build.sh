@@ -34,6 +34,25 @@ else
   python3 "$repo_root/tools/fetch-engine.py" --destination "$engine_root" --verify-only
 fi
 
+# Engine fixes the fork doesn't have yet (dependencies/cge-patches) go into a
+# patched copy, so the pinned checkout itself stays verifiable.
+shopt -s nullglob
+patches=("$repo_root"/dependencies/cge-patches/*.patch)
+if [ ${#patches[@]} -gt 0 ]; then
+  patch_id=$(cat "${patches[@]}" | sha256sum | cut -c1-12)
+  patched_root="$engine_root-patched-$patch_id"
+  if [ ! -d "$patched_root/src" ]; then
+    rm -rf "$patched_root.tmp"
+    mkdir -p "$patched_root.tmp"
+    cp -a "$engine_root/src" "$patched_root.tmp/src"
+    git init -q "$patched_root.tmp"
+    for patch in "${patches[@]}"; do git -C "$patched_root.tmp" apply "$patch"; done
+    rm -rf "$patched_root.tmp/.git"
+    mv "$patched_root.tmp" "$patched_root"
+  fi
+  engine_root=$patched_root
+fi
+
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   *) os=linux ;;

@@ -1,0 +1,17 @@
+diff --git a/src/base_rendering/castleglshaders.pas b/src/base_rendering/castleglshaders.pas
+index 7d9ee2f..d0dff7c 100644
+--- a/src/base_rendering/castleglshaders.pas
++++ b/src/base_rendering/castleglshaders.pas
+@@ -2854,6 +2854,12 @@ function TGLSLProgram.AttributeOptional(const AName: string): TGLSLAttribute;
+ begin
+   Result.Owner := Self;
+   Result.Name := AName;
++  { A record result is not zeroed: only its managed Name is initialized.
++    Stale True flags made DisableArray and the renderer's TrackAttribute
++    disable Location + 1..3 that were never enabled, past
++    GL_MAX_VERTEX_ATTRIBS (16 on NVIDIA). The pending GL_INVALID_VALUE
++    then failed the next shader link that checked glGetError. }
++  FillChar(Result.LocationOffsetsToDisable, SizeOf(Result.LocationOffsetsToDisable), 0);
+ 
+   if not FAttributeLocations.TryGetValue(AName, Result.Location) then
+   begin
