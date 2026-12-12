@@ -1,0 +1,3 @@
+# Let the logged-in user open ANT+ USB sticks (Dynastream/Garmin) for REZVIVO.
+# Install: sudo install -m644 60-rezvivo-ant.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="usb", ATTR{idVendor}=="0fcf", ATTR{idProduct}=="1004|1008|1009", TAG+="uaccess"

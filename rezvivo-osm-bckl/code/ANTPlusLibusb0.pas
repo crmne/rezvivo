@@ -24,7 +24,7 @@ unit ANTPlusLibusb0;
 
 interface
 
-{$ifdef MSWINDOWS}
+{$if defined(MSWINDOWS) or ((defined(LINUX) or defined(DARWIN)) and not defined(ANDROID))}
 
 uses
   Classes, SysUtils, syncobjs,
@@ -57,17 +57,25 @@ type
     function ProductDescription: string; override;
   end;
 
-{$endif}
+{$ifend}
 
 implementation
 
-{$ifdef MSWINDOWS}
+{$if defined(MSWINDOWS) or ((defined(LINUX) or defined(DARWIN)) and not defined(ANDROID))}
 
 uses
   DynLibs;
 
 const
+  { libusb-win32 on Windows; libusb-compat (the libusb 0.1 API over
+    libusb 1.0) on Linux and macOS. }
+  {$if defined(MSWINDOWS)}
   LIBUSB_DLL = 'libusb0.dll';
+  {$elseif defined(DARWIN)}
+  LIBUSB_DLL = 'libusb-0.1.4.dylib';
+  {$else}
+  LIBUSB_DLL = 'libusb-0.1.so.4';
+  {$ifend}
 
   // Dynastream / Garmin VID
   ANT_USB_VID = $0FCF;
@@ -82,7 +90,15 @@ const
   EP_BULK_IN  = $81;  // stick → host (broadcasts, responses)
 
   // libusb-win32 path-max (sizeof filename в struct usb_device)
+  { usb.h: char filename[LIBUSB_PATH_MAX] on libusb-win32, and
+    PATH_MAX + 1 in libusb-compat (4096 on Linux, 1024 on macOS). }
+  {$if defined(MSWINDOWS)}
   LIBUSB_PATH_MAX = 512;
+  {$elseif defined(DARWIN)}
+  LIBUSB_PATH_MAX = 1025;
+  {$else}
+  LIBUSB_PATH_MAX = 4097;
+  {$ifend}
 
 type
   PUsbBus = ^TUsbBus;
@@ -150,6 +166,9 @@ type
   Tusb_get_string_simple = function(handle: Pointer; index: Integer;
                                      buf: Pointer; buflen: Integer): Integer; cdecl;
   Tusb_strerror         = function: PAnsiChar; cdecl;
+  { libusb-compat only: release a kernel driver (Linux binds the
+    usb_serial_simple driver to ANT sticks). }
+  Tusb_detach_kernel_driver_np = function(handle: Pointer; iface: Integer): Integer; cdecl;
 
 var
   GLibUsb: TLibHandle = NilHandle;
@@ -168,6 +187,7 @@ var
   Gusb_bulk_read: Tusb_bulk_read = nil;
   Gusb_get_string_simple: Tusb_get_string_simple = nil;
   Gusb_strerror: Tusb_strerror = nil;
+  Gusb_detach_kernel_driver_np: Tusb_detach_kernel_driver_np = nil;
 
 // ═══════════════════════════════════════════════════════════════
 // Динамическая загрузка libusb0.dll
@@ -191,8 +211,13 @@ begin
   GLibUsb := LoadLibrary(LIBUSB_DLL);
   if GLibUsb = NilHandle then
   begin
+    {$ifdef MSWINDOWS}
     Logger.Warning('[ANTPlus/libusb0] ' + LIBUSB_DLL +
       ' not found (place it next to the exe or install libusb-win32)');
+    {$else}
+    Logger.Warning('[ANTPlus/libusb0] ' + LIBUSB_DLL +
+      ' not found (install libusb-compat)');
+    {$endif}
     Exit;
   end;
   Logger.Info('[ANTPlus/libusb0] ' + LIBUSB_DLL + ' loaded');
@@ -210,6 +235,9 @@ begin
   Pointer(Gusb_bulk_read)         := ResolveProc('usb_bulk_read');
   Pointer(Gusb_get_string_simple) := ResolveProc('usb_get_string_simple');
   Pointer(Gusb_strerror)          := ResolveProc('usb_strerror');
+  {$ifndef MSWINDOWS}
+  Pointer(Gusb_detach_kernel_driver_np) := GetProcAddress(GLibUsb, 'usb_detach_kernel_driver_np');
+  {$endif}
 
   Result := Assigned(Gusb_init) and Assigned(Gusb_find_busses) and
             Assigned(Gusb_find_devices) and Assigned(Gusb_get_busses) and
@@ -496,6 +524,14 @@ begin
   end;
   Logger.Info('[ANTPlus/libusb0] usb_open ok');
 
+  {$ifndef MSWINDOWS}
+  { Linux binds usb_serial_simple to ANT sticks; it must let go of
+    interface 0 before set_configuration and claim_interface succeed. }
+  if Assigned(Gusb_detach_kernel_driver_np) and
+     (Gusb_detach_kernel_driver_np(FDevHandle, 0) = 0) then
+    Logger.Info('[ANTPlus/libusb0] detached kernel driver from interface 0');
+  {$endif}
+
   // Configuration 1 (у ANT-стика всего одна, но это must-do для libusb)
   cfgRes := Gusb_set_configuration(FDevHandle, 1);
   if cfgRes < 0 then
@@ -636,6 +672,6 @@ finalization
     GLibUsb := NilHandle;
   end;
 
-{$endif}
+{$ifend}
 
 end.

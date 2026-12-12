@@ -35,11 +35,11 @@ uses AppRuntimePaths, AvatarGait, SysUtils,
   {$ifndef WASI}OpenSSL, OpenSSLSockets, SSLSockets,{$endif}
   DebugLog,
   {$ifdef ANDROID}GameAndroidPlatform,{$endif}
-  {$ifdef MSWINDOWS}
+  {$if defined(MSWINDOWS) or ((defined(LINUX) or defined(DARWIN)) and not defined(ANDROID))}
   { DeviceService owns the ANT dispatch thread. Keep its USB backend loaded
     until this unit has stopped and destroyed that service at shutdown. }
   ANTPlusLibusb0,
-  {$endif}
+  {$ifend}
   GameDeviceService, WorkoutLibrary,
   GameViewMenu, GameViewPlay,
   GameViewDevices, GameViewBikeFit,

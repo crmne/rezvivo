@@ -24,6 +24,11 @@ uses
     {$info Thread support enabled.}
     {$ifdef UNIX} CThreads, {$endif}
   {$endif}
+  { Unix has no built-in widestring manager: without cwstring every
+    UnicodeString conversion raises ENoWideStringSupport. }
+  {$if defined(UNIX) and not defined(ANDROID)}
+    CWString,
+  {$ifend}
   McpRelayBootstrap,
   Osm3dOSHeap,          // <-- ВОТ ЭТО (ставит ОС-менеджер в initialization)
   SysUtils,
@@ -77,7 +82,7 @@ uses
   GameOsmStreaming in 'code/GameOsmStreaming.pas',
 
   { ── Cross-platform desktop BLE (SimpleBLE C wrapper) ── }
-  {$if defined(MSWINDOWS) or defined(LINUX) or defined(DARWIN)}
+  {$if defined(MSWINDOWS) or (defined(REZVIVO_SIMPLEBLE) and (defined(LINUX) or defined(DARWIN)))}
   SimpleBle in 'code/simpleble.pas',
   SimpleBLEProvider in 'code/SimpleBLEProvider.pas',
   {$ifend}
@@ -88,9 +93,13 @@ uses
   BLEDevice in 'code/BLEDevice.pas',
   BLEManager in 'code/BLEManager.pas',
   WinRTBLEProvider in 'code/WinRTBLEProvider.pas',
+  {$endif}
+
+  { ── ANT+ over a USB stick (libusb-win32 / libusb-compat) ── }
+  {$if defined(MSWINDOWS) or ((defined(LINUX) or defined(DARWIN)) and not defined(ANDROID))}
   ANTPlus in 'code/ANTPlus.pas',
   ANTPlusLibusb0 in 'code/ANTPlusLibusb0.pas',
-  {$endif}
+  {$ifend}
 
   { ── Android-only transport (BLE via CGE Android Java service) ── }
   {$ifdef ANDROID}

@@ -89,15 +89,22 @@ var
     Insert(PlacedGrid,Floor(Position.X/GRID),Floor(Position.Z/GRID),Id);
   end;
   procedure AddQuad(const V:TQuad; Cell:Integer; Up:Boolean; SwapUV:Boolean=False);
-  var N:TVector3;Base,J:Integer;
+  var N:TVector3;Base,J:Integer;U,W:Single;UV:TVector2;
   const US:array[0..3]of Single=(0,0,1,1);VS:array[0..3]of Single=(0,1,1,0);
   begin
     N:=TVector3.CrossProduct(V[1]-V[0],V[2]-V[0]).Normalize;
     if Up and (N.Y<0) then N:=-N;
     Base:=Result.VertexCount;
     for J:=0 to 3 do
-      if SwapUV then Result.AddVertex(V[J],N,RoadFurnitureUV(Cell,VS[J],US[J]))
-      else Result.AddVertex(V[J],N,RoadFurnitureUV(Cell,US[J],VS[J]));
+    begin
+      { Compute the UV into a local first: FPC 3.2.2 on x86_64 SysV
+        (Linux, macOS) raises internal error 2009112601 when a TVector2
+        function result is passed straight into the inlined AddVertex. }
+      if SwapUV then begin U:=VS[J];W:=US[J];end
+      else begin U:=US[J];W:=VS[J];end;
+      UV:=RoadFurnitureUV(Cell,U,W);
+      Result.AddVertex(V[J],N,UV);
+    end;
     Result.AddQuad(Base,Base+1,Base+2,Base+3);
   end;
   function OnRoad(const Pos:TVector3; out H:TSurfaceHit):Boolean;

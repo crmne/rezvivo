@@ -1,0 +1,4 @@
+{
+  "name": "REZVIVO (Linux and macOS builds)",
+  "build": { "dockerfile": "Dockerfile" }
+}

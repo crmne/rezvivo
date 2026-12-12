@@ -358,7 +358,8 @@ implementation
 uses Math, CastleGameControllers, CastleKeysMouse, EliteSterzoProtocol, ZwiftControllerProtocol,
   {$ifdef MSWINDOWS}WinRTBLEProvider, ANTPlus,{$endif}
   {$ifdef ANDROID}AndroidBLEProvider,{$endif}
-  {$if (defined(LINUX) or defined(DARWIN)) and not defined(ANDROID)}SimpleBLEProvider,{$endif}
+  {$if (defined(LINUX) or defined(DARWIN)) and not defined(ANDROID)}ANTPlus,{$ifend}
+  {$if defined(REZVIVO_SIMPLEBLE) and (defined(LINUX) or defined(DARWIN)) and not defined(ANDROID)}SimpleBLEProvider,{$ifend}
   CastleApplicationProperties, fpjson, GameUserData, GameRouteLibraryData, VeloSiteAPI;
 
 { ═══════════════════════════════════════════════════════════════════
@@ -634,6 +635,8 @@ begin
   end else
     Logger.Info('[DeviceService] WinRT BLE not available');
 
+  {$endif}
+  {$if defined(MSWINDOWS) or ((defined(LINUX) or defined(DARWIN)) and not defined(ANDROID))}
   { Провайдер ANT+ всегда в списке — иначе нет галки. Стик проверяем
     один раз: без железа галка серая, скан сам ничего не найдёт. }
   FANTStickPresent := ANTPlusAvailable;
@@ -642,15 +645,15 @@ begin
     Logger.Info('[DeviceService] ANT+ provider registered (stick present)')
   else
     Logger.Info('[DeviceService] ANT+ provider registered (no stick)');
-  {$endif}
+  {$ifend}
   {$ifdef ANDROID}
   if AndroidBLEAvailable then
     FManager.RegisterProvider(TAndroidBLEProvider.Create);
   {$endif}
-  {$if (defined(LINUX) or defined(DARWIN)) and not defined(ANDROID)}
+  {$if defined(REZVIVO_SIMPLEBLE) and (defined(LINUX) or defined(DARWIN)) and not defined(ANDROID)}
   if SimpleBLEAvailable then
     FManager.RegisterProvider(TSimpleBLEProvider.Create);
-  {$endif}
+  {$ifend}
   end;
 
   { Sim provider регистрируется всегда — он сам ничего не эмитит,

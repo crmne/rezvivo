@@ -66,3 +66,4 @@ rezvivo-osm-bckl/*profile*.json
 
 # Native shader build intermediates; canonical packaged SPIR-V lives in the game data.
 /Osm3d/data/shaders/rtx/
+/rezvivo-osm-bckl/rezvivo
